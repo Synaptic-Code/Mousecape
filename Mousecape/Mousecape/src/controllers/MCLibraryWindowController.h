@@ -9,7 +9,7 @@
 #import <Cocoa/Cocoa.h>
 #import "MCLibraryViewController.h"
 
-@interface MCLibraryWindowController : NSWindowController <NSWindowDelegate>
+@interface MCLibraryWindowController : NSWindowController <NSWindowDelegate, NSToolbarDelegate, NSUserInterfaceValidations>
 @property (weak) IBOutlet MCLibraryViewController *libraryViewController;
 @property (weak) IBOutlet NSView *appliedAccessory;
 @property (weak) IBOutlet NSProgressIndicator *progressBar;

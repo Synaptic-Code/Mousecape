@@ -202,6 +202,8 @@ const char MCLibraryNameContext;
 - (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row {
     MCCapeCellView *cellView = (MCCapeCellView *)[tableView makeViewWithIdentifier:tableColumn.identifier owner:self];
     cellView.appliedImageView.hidden = !([self.capes objectAtIndex:row] == self.libraryController.appliedCape);
+    cellView.titleField.font = [NSFont systemFontOfSize:15 weight:NSFontWeightSemibold];
+    cellView.subtitleField.textColor = NSColor.secondaryLabelColor;
     return cellView;
 }
 
