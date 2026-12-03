@@ -8,15 +8,11 @@
 
 #import "MCLibraryWindowController.h"
 
-@interface MCLibraryWindowController ()
-- (void)composeAccessory;
-@end
+static NSString * const MCLibraryNewToolbarItemIdentifier = @"MCLibraryNewToolbarItem";
+static NSString * const MCLibraryImportToolbarItemIdentifier = @"MCLibraryImportToolbarItem";
+static NSString * const MCLibraryEditToolbarItemIdentifier = @"MCLibraryEditToolbarItem";
 
 @implementation MCLibraryWindowController
-
-- (void)awakeFromNib {
-    [self composeAccessory];
-}
 
 - (id)initWithWindow:(NSWindow *)window {
     if ((self = [super initWithWindow:window])) {
@@ -26,41 +22,81 @@
 }
 
 - (void)windowDidLoad {
-    NSLog(@"window load");
     [super windowDidLoad];
-    [self composeAccessory];
+
+    self.window.titlebarAppearsTransparent = YES;
+    self.window.toolbar = [[NSToolbar alloc] initWithIdentifier:@"MCLibraryToolbar"];
+    self.window.toolbar.delegate = self;
+    self.window.toolbar.displayMode = NSToolbarDisplayModeIconAndLabel;
+    self.window.toolbar.allowsUserCustomization = YES;
+    self.window.toolbar.autosavesConfiguration = YES;
+    if (@available(macOS 10.15, *)) {
+        self.window.toolbarStyle = NSWindowToolbarStyleUnified;
+    }
+
+    NSTitlebarAccessoryViewController *accessoryController = [[NSTitlebarAccessoryViewController alloc] init];
+    accessoryController.view = self.appliedAccessory;
+    accessoryController.layoutAttribute = NSLayoutAttributeRight;
+    [self.window addTitlebarAccessoryViewController:accessoryController];
 }
 
 - (NSString *)windowNibName {
     return @"Library";
 }
 
-- (void)composeAccessory {
-    NSView *themeFrame = [self.window.contentView superview];
-    NSView *accessory = self.appliedAccessory;
-    [accessory setTranslatesAutoresizingMaskIntoConstraints:NO];
-    
-    NSRect c  = themeFrame.frame;
-    NSRect aV = accessory.frame;
-    NSRect newFrame = NSMakeRect(
-                                 c.size.width - aV.size.width,	// x position
-                                 c.size.height - aV.size.height,	// y position
-                                 aV.size.width,	// width
-                                 aV.size.height);	// height
-    
-    [accessory setFrame:newFrame];
-    [themeFrame addSubview:accessory];
-    
-    [themeFrame addConstraints:[NSLayoutConstraint
-                                constraintsWithVisualFormat:@"H:|-(>=100)-[accessory(245)]-(0)-|"
-                                options:0
-                                metrics:nil
-                                views:NSDictionaryOfVariableBindings(accessory)]];
-    [themeFrame addConstraints:[NSLayoutConstraint
-                                constraintsWithVisualFormat:@"V:|-(0)-[accessory(20)]-(>=22)-|"
-                                options:0
-                                metrics:nil
-                                views:NSDictionaryOfVariableBindings(accessory)]];
+- (NSArray<NSString *> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
+    return @[ MCLibraryNewToolbarItemIdentifier,
+              MCLibraryImportToolbarItemIdentifier,
+              MCLibraryEditToolbarItemIdentifier,
+              NSToolbarFlexibleSpaceItemIdentifier ];
+}
+
+- (NSArray<NSString *> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
+    return @[ MCLibraryNewToolbarItemIdentifier,
+              MCLibraryImportToolbarItemIdentifier,
+              NSToolbarFlexibleSpaceItemIdentifier,
+              MCLibraryEditToolbarItemIdentifier ];
+}
+
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar
+     itemForItemIdentifier:(NSString *)itemIdentifier
+ willBeInsertedIntoToolbar:(BOOL)flag {
+    NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
+
+    if ([itemIdentifier isEqualToString:MCLibraryNewToolbarItemIdentifier]) {
+        item.label = NSLocalizedString(@"New Cape", @"New cape toolbar item");
+        item.paletteLabel = item.label;
+        item.image = [NSImage imageNamed:NSImageNameAddTemplate];
+        item.target = nil;
+        item.action = @selector(newDocument:);
+    } else if ([itemIdentifier isEqualToString:MCLibraryImportToolbarItemIdentifier]) {
+        item.label = NSLocalizedString(@"Import", @"Import toolbar item");
+        item.paletteLabel = item.label;
+        item.image = [NSImage imageNamed:NSImageNameFolder];
+        item.target = nil;
+        item.action = @selector(openDocument:);
+    } else if ([itemIdentifier isEqualToString:MCLibraryEditToolbarItemIdentifier]) {
+        item.label = NSLocalizedString(@"Edit", @"Edit toolbar item");
+        item.paletteLabel = item.label;
+        item.image = [NSImage imageNamed:NSImageNameActionTemplate];
+        item.target = self;
+        item.action = @selector(editSelectedCape:);
+    } else {
+        return nil;
+    }
+
+    return item;
+}
+
+- (void)editSelectedCape:(id)sender {
+    [self.libraryViewController editCape:self.libraryViewController.selectedCape];
+}
+
+- (BOOL)validateUserInterfaceItem:(id<NSValidatedUserInterfaceItem>)item {
+    if (item.action == @selector(editSelectedCape:)) {
+        return self.libraryViewController.tableView.selectedRow >= 0;
+    }
+    return YES;
 }
 
 - (NSUndoManager *)windowWillReturnUndoManager:(NSWindow *)window {
