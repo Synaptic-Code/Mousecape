@@ -51,4 +51,5 @@ extern NSString *const MCLibraryDidSaveNotificationName;
 
 @interface MCCursorLibrary (Properties)
 @property (nonatomic, readonly, strong) NSSet *cursors;
+@property (nonatomic, readonly, copy) NSString *libraryDetail;
 @end

@@ -8,6 +8,7 @@
 
 #include "MCDefs.h"
 #import "CGSCursor.h"
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 //NSArray *defaultCursors = nil;
 
 NSString *defaultCursors[] = {
@@ -46,7 +47,7 @@ const NSString *MCCursorDictionaryPointsWideKey      = @"PointsWide";
 const NSString *MCCursorDictionaryPointsHighKey      = @"PointsHigh";
 const NSString *MCCursorDictionaryRepresentationsKey = @"Representations";
 
-NSString *UUID() {
+NSString *UUID(void) {
     CFUUIDRef theUUID = CFUUIDCreate(NULL);
     CFStringRef string = CFUUIDCreateString(NULL, theUUID);
     CFRelease(theUUID);
@@ -70,7 +71,7 @@ NSString *MMGet(NSString *prompt) {
 
 void CGImageWriteToFile(CGImageRef image, CFStringRef path) {
 	CFURLRef url = CFURLCreateWithFileSystemPath(NULL, path , kCFURLPOSIXPathStyle, false);
-    CGImageDestinationRef destination = CGImageDestinationCreateWithURL(url, kUTTypePNG, 1, NULL);
+    CGImageDestinationRef destination = CGImageDestinationCreateWithURL(url, (__bridge CFStringRef)UTTypePNG.identifier, 1, NULL);
 	CFRelease(url);
 	
     CGImageDestinationAddImage(destination, image, nil);
@@ -91,7 +92,7 @@ NSData *pngDataForImage(id image) {
     // CGImage
     CGImageRef obj = (CGImageRef)image;
     CFMutableDataRef mutableData = CFDataCreateMutable(kCFAllocatorDefault, 0);
-    CGImageDestinationRef dest = CGImageDestinationCreateWithData(mutableData, kUTTypePNG, 1, NULL);
+    CGImageDestinationRef dest = CGImageDestinationCreateWithData(mutableData, (__bridge CFStringRef)UTTypePNG.identifier, 1, NULL);
     CGImageDestinationAddImage(dest, obj, NULL);
     CGImageDestinationFinalize(dest);
     
@@ -130,7 +131,7 @@ NSDictionary *capeWithIdentifier(NSString *identifier) {
     return dict;
 }
 
-extern NSDictionary *cursorMap() {
+extern NSDictionary *cursorMap(void) {
     static NSDictionary *cursorNameMap = nil;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{

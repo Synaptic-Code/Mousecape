@@ -16,6 +16,7 @@ const char MCInvalidateContext;
 @interface MMAnimatingImageView () <CALayerDelegate>
 @property (weak) MCSpriteLayer *spriteLayer;
 @property (weak) CALayer *hotSpotLayer;
+@property (assign) BOOL showsDropWell;
 - (void)_initialize;
 - (void)_invalidateFrame;
 - (void)_invalidateAnimation;
@@ -112,13 +113,34 @@ const char MCInvalidateContext;
     }
 }
 
-- (BOOL)layer:(CALayer *)layer shouldInheritContentsScale:(CGFloat)newScale fromWindow:(NSWindow *)window {
-    return NO;
+- (void)viewDidChangeBackingProperties {
+    [super viewDidChangeBackingProperties];
+    [self _invalidateFrame];
+}
+
+- (void)viewDidChangeEffectiveAppearance {
+    [super viewDidChangeEffectiveAppearance];
+    [self updateDropWellChrome];
+}
+
+- (void)showAsDropWell {
+    self.showsDropWell = YES;
+    [self updateDropWellChrome];
+}
+
+- (void)updateDropWellChrome {
+    if (!self.showsDropWell) {
+        return;
+    }
+    self.layer.cornerRadius = 10;
+    self.layer.borderWidth = 1;
+    self.layer.borderColor = NSColor.separatorColor.CGColor;
+    self.layer.backgroundColor = [NSColor.quaternaryLabelColor colorWithAlphaComponent:0.18].CGColor;
 }
 
 // Tell OSX that our view can accept images to be dragged in
 - (void)registerTypes {
-	[self registerForDraggedTypes:[NSArray arrayWithObjects:NSPasteboardTypeTIFF, NSFilenamesPboardType, nil]];
+	[self registerForDraggedTypes:@[ NSPasteboardTypeTIFF, NSPasteboardTypeFileURL, NSPasteboardTypePNG ]];
 }
 
 - (void)viewDidMoveToWindow {

@@ -44,26 +44,50 @@
 - (BOOL)promptSaveForLibrary:(MCCursorLibrary *)nextLibrary {
     if (!self.window.isDocumentEdited) {
         self.editListController.cursorLibrary = nextLibrary;
+        [self updateWindowTitle];
         return NO;
     }
-    
-    NSBeginAlertSheet(
-                      NSLocalizedString(@"Do you want to save your changes?", "Save Prompt Title"),
-                      NSLocalizedString(@"Save", "Save Prompt Button"),
-                      NSLocalizedString(@"Cancel", "Save Prompt Button"),
-                      NSLocalizedString(@"Discard Changes", "Save Prompt Button"),
-                      self.window,
-                      self,
-                      NULL,
-                      @selector(sheetDidDismiss:returnCode:contextInfo:),
-                      (__bridge void *)nextLibrary,
-                      NSLocalizedString(@"Your changes will be discarded if you don't save them.", "Save prompt threat"));
+
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = NSLocalizedString(@"Do you want to save your changes?", "Save Prompt Title");
+    alert.informativeText = NSLocalizedString(@"Your changes will be discarded if you don't save them.", "Save prompt threat");
+    [alert addButtonWithTitle:NSLocalizedString(@"Save", "Save Prompt Button")];
+    [alert addButtonWithTitle:NSLocalizedString(@"Discard Changes", "Save Prompt Button")];
+    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", "Save Prompt Button")];
+    [alert beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse returnCode) {
+        if (returnCode == NSAlertFirstButtonReturn) {
+            NSError *error = [self.cursorLibrary save];
+            if (!error) {
+                self.editListController.cursorLibrary = nextLibrary;
+                [self updateWindowTitle];
+                if (!nextLibrary)
+                    [self.window close];
+            } else {
+                [NSApp presentError:error modalForWindow:self.window delegate:nil didPresentSelector:NULL contextInfo:nil];
+            }
+        } else if (returnCode == NSAlertSecondButtonReturn) {
+            [self.cursorLibrary revertToSaved];
+            self.editListController.cursorLibrary = nextLibrary;
+            [self updateWindowTitle];
+            if (!nextLibrary)
+                [self.window close];
+        }
+    }];
     return YES;
 }
 
 - (void)windowDidLoad {
-    [super windowDidLoad];    
+    [super windowDidLoad];
+    if ([self.window isKindOfClass:[NSPanel class]]) {
+        ((NSPanel *)self.window).hidesOnDeactivate = NO;
+    }
+    self.window.titlebarAppearsTransparent = YES;
+    [self.window setContentSize:NSMakeSize(780, 520)];
+    self.window.contentMinSize = NSMakeSize(700, 440);
+    self.editListController.tableView.style = NSTableViewStyleSourceList;
+    self.editListController.tableView.enclosingScrollView.drawsBackground = NO;
     [self.editListController addObserver:self forKeyPath:@"selectedObject" options:0 context:nil];
+    [self addObserver:self forKeyPath:@"cursorLibrary.name" options:NSKeyValueObservingOptionInitial context:nil];
     [self _setCurrentViewController:self.editCapeController];
     
     [self.window bind:@"documentEdited" toObject:self withKeyPath:@"cursorLibrary.dirty" options:nil];
@@ -71,11 +95,26 @@
 
 - (void)dealloc {
     [self.editListController removeObserver:self forKeyPath:@"selectedObject"];
+    [self removeObserver:self forKeyPath:@"cursorLibrary.name"];
+}
+
+- (void)updateWindowTitle {
+    NSString *name = self.cursorLibrary.name.length ? self.cursorLibrary.name : NSLocalizedString(@"Untitled Cape", @"Edit window title");
+    self.window.title = name;
+    if (@available(macOS 11.0, *)) {
+        BOOL editingCursor = [self.editListController.selectedObject isKindOfClass:[MCCursor class]];
+        self.window.subtitle = editingCursor
+            ? NSLocalizedString(@"Drop artwork onto a scale. Hold Option to add frames.", @"Cursor editor hint")
+            : NSLocalizedString(@"Cape Editor", @"Edit window subtitle");
+    }
 }
 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
     if ([keyPath isEqualToString:@"selectedObject"]) {
         [self _changeEditViewsForSelection];
+        [self updateWindowTitle];
+    } else if ([keyPath isEqualToString:@"cursorLibrary.name"] || [keyPath isEqualToString:@"name"]) {
+        [self updateWindowTitle];
     }
 }
 
@@ -85,28 +124,6 @@
 
 - (NSUndoManager *)windowWillReturnUndoManager:(NSWindow *)window {
     return self.cursorLibrary.undoManager;
-}
-
-- (void)sheetDidDismiss:(NSWindow *)sheet returnCode:(NSInteger)returnCode contextInfo:(MCCursorLibrary *)contextInfo {
-    if (returnCode == 0) { // cancel
-       // do nothing
-    } else if (returnCode == 1) { // save
-        NSError *error = [self.cursorLibrary save];
-        if (!error) {
-            self.editListController.cursorLibrary = contextInfo;
-        
-            if (!contextInfo)
-                [self.window close];
-        } else {
-            [NSApp presentError:error modalForWindow:self.window delegate:nil didPresentSelector:NULL contextInfo:nil];
-        }
-    } else if (returnCode == -1) { // discard changes
-        [self.cursorLibrary revertToSaved];
-        self.editListController.cursorLibrary = contextInfo;
-        
-        if (!contextInfo)
-            [self.window close];
-    }
 }
 
 #pragma mark - Menu Actions

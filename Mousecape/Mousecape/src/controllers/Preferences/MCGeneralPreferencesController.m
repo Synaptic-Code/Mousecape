@@ -48,7 +48,7 @@
 }
 
 - (NSImage *)toolbarItemImage {
-    return [NSImage imageNamed:NSImageNamePreferencesGeneral];
+    return [NSImage imageWithSystemSymbolName:@"gearshape" accessibilityDescription:nil] ?: [NSImage imageNamed:NSImageNamePreferencesGeneral];
 }
 
 - (NSString *)toolbarItemLabel {

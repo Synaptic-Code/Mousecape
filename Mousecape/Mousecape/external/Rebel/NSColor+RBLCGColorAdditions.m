@@ -41,7 +41,7 @@ static void releasePatternInfo (void *info) {
 }
 
 - (CGColorRef)rbl_CGColor {
-	if ([self.colorSpaceName isEqualToString:NSPatternColorSpace]) {
+	if (self.type == NSColorTypePattern) {
 		CGImageRef patternImage = [self.patternImage CGImageForProposedRect:NULL context:nil hints:nil];
 		if (patternImage == NULL) {
 			return NULL;

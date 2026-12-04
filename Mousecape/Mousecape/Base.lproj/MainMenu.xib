@@ -25,15 +25,15 @@
                             <menuItem isSeparatorItem="YES" id="236">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>
-                            <menuItem title="Preferences…" keyEquivalent="," id="129">
+                            <menuItem title="Settings…" keyEquivalent="," id="129">
                                 <connections>
                                     <action selector="showPreferences:" target="-1" id="lNW-tH-IKS"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Check for Updates..." id="igk-i0-oH0">
+                            <menuItem title="Check for Updates…" id="igk-i0-oH0">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
-                                    <action selector="checkForUpdates:" target="1HC-av-0d2" id="TKL-G4-NhR"/>
+                                    <action selector="checkForUpdates:" target="494" id="TKL-G4-NhR"/>
                                 </connections>
                             </menuItem>
                             <menuItem title="Install Helper Tool" id="Ui2-VN-tbP">
@@ -426,6 +426,5 @@ CA
             </connections>
         </customObject>
         <customObject id="420" customClass="NSFontManager"/>
-        <customObject id="1HC-av-0d2" customClass="SUUpdater"/>
     </objects>
 </document>

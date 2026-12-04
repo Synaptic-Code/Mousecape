@@ -38,4 +38,5 @@
 @property (assign) BOOL shouldAnimate;
 @property (assign) BOOL shouldShowHotSpot;
 @property (assign) BOOL shouldAllowDragging;
+- (void)showAsDropWell;
 @end

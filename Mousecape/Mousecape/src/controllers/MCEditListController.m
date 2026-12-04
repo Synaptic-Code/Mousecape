@@ -173,8 +173,8 @@ const char MCCursorNameContext;
 
 - (CGFloat)tableView:(NSTableView *)tableView heightOfRow:(NSInteger)row {
     if (row == 0)
-        return 32.0;
-    return 22.0;
+        return 36.0;
+    return 28.0;
 }
 
 - (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row {

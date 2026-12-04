@@ -407,6 +407,24 @@ const char MCCursorPropertiesContext;
     [self.undoManager removeAllActions];
 }
 
++ (NSSet<NSString *> *)keyPathsForValuesAffectingLibraryDetail {
+    return [NSSet setWithObjects:@"author", @"version", @"cursors", nil];
+}
+
+- (NSString *)libraryDetail {
+    NSString *author = self.author.length ? self.author : NSLocalizedString(@"Unknown", @"Missing cape author");
+    NSMutableArray<NSString *> *parts = [NSMutableArray arrayWithObject:author];
+    if (self.version) {
+        [parts addObject:[NSString stringWithFormat:NSLocalizedString(@"v%@", @"Cape version prefix"), self.version]];
+    }
+    NSUInteger count = self.cursors.count;
+    NSString *countText = count == 1
+        ? NSLocalizedString(@"1 cursor", @"Singular cursor count")
+        : [NSString stringWithFormat:NSLocalizedString(@"%lu cursors", @"Plural cursor count"), (unsigned long)count];
+    [parts addObject:countText];
+    return [parts componentsJoinedByString:@"  ·  "];
+}
+
 - (BOOL)isDirty {
     return (self.changeCount != self.lastChangeCount);
 }

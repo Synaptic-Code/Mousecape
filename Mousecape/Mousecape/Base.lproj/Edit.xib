@@ -133,7 +133,7 @@
                                             <autoresizingMask key="autoresizingMask"/>
                                         </scroller>
                                     </scrollView>
-                                    <button translatesAutoresizingMaskIntoConstraints="NO" id="0ps-WH-ASN">
+                                    <button toolTip="Add Cursor" translatesAutoresizingMaskIntoConstraints="NO" id="0ps-WH-ASN">
                                         <rect key="frame" x="0.0" y="0.0" width="22" height="22"/>
                                         <constraints>
                                             <constraint firstAttribute="width" constant="22" id="Fdb-xA-sn9"/>
@@ -147,7 +147,7 @@
                                             <action selector="addAction:" target="oUs-Nv-PHw" id="QeK-Mq-YfI"/>
                                         </connections>
                                     </button>
-                                    <button translatesAutoresizingMaskIntoConstraints="NO" id="w4h-lB-jLi">
+                                    <button toolTip="Remove Cursor" translatesAutoresizingMaskIntoConstraints="NO" id="w4h-lB-jLi">
                                         <rect key="frame" x="22" y="0.0" width="22" height="20"/>
                                         <constraints>
                                             <constraint firstAttribute="width" constant="22" id="L21-Ci-myo"/>

@@ -16,8 +16,10 @@
 @property (weak) MCCursorLibrary *editingCape;
 @property (weak) MCCursorLibrary *selectedCape;
 @property (weak) MCCursorLibrary *clickedCape;
+@property (nonatomic, copy) NSString *searchQuery;
 
 - (void)editCape:(MCCursorLibrary *)library;
+- (void)refreshChrome;
 @end
 
 @interface MCLibraryController (Properties)

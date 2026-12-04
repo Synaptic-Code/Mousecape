@@ -11,4 +11,8 @@
 @interface MCAppDelegate : NSObject <NSApplicationDelegate>
 @property (assign) IBOutlet NSMenuItem *toggleHelperItem;
 @property (strong) MCLibraryWindowController *libraryWindowController;
+- (IBAction)restoreCape:(id)sender;
+- (IBAction)newDocument:(id)sender;
+- (IBAction)openDocument:(id)sender;
+- (IBAction)checkForUpdates:(id)sender;
 @end

@@ -9,10 +9,14 @@
 #import "MCAppDelegate.h"
 #import <Security/Security.h>
 #import <ServiceManagement/ServiceManagement.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <Sparkle/Sparkle.h>
 #import "MCCursorLibrary.h"
 #import "create.h"
 #import "MASPreferencesWindowController.h"
 #import "MCGeneralPreferencesController.h"
+
+static NSString * const MCHelperIdentifier = @"com.alexzielenski.mousecloakhelper";
 
 @interface MCAppDelegate () {
     MASPreferencesWindowController *_preferencesWindowController;
@@ -26,7 +30,9 @@
 
 - (void)applicationWillFinishLaunching:(NSNotification *)notification {
     self.libraryWindowController = [[MCLibraryWindowController alloc] initWithWindowNibName:@"Library"];
-    [self.libraryWindowController loadWindow];
+    // Accessing the window runs windowWillLoad, loadWindow, and windowDidLoad.
+    // Calling loadWindow directly skips windowDidLoad, so the toolbar never appears.
+    (void)self.libraryWindowController.window;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification {
@@ -52,60 +58,93 @@
     return open;
 }
 
+- (BOOL)helperToolIsEnabled {
+    if (@available(macOS 13.0, *)) {
+        SMAppService *service = [SMAppService loginItemServiceWithIdentifier:MCHelperIdentifier];
+        return service.status == SMAppServiceStatusEnabled;
+    }
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    CFDictionaryRef job = SMJobCopyDictionary(kSMDomainUserLaunchd, CFSTR("com.alexzielenski.mousecloakhelper"));
+#pragma clang diagnostic pop
+    if (job) {
+        CFRelease(job);
+        return YES;
+    }
+    return NO;
+}
+
+- (void)presentAlertWithTitle:(NSString *)title message:(NSString *)message style:(NSAlertStyle)style {
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.alertStyle = style;
+    alert.messageText = title;
+    alert.informativeText = message;
+    [alert addButtonWithTitle:NSLocalizedString(@"OK", @"Alert confirmation")];
+    [alert runModal];
+}
+
 - (void)configureHelperToolMenuItem {
-    CFDictionaryRef dict = SMJobCopyDictionary(kSMDomainUserLaunchd, CFSTR("com.alexzielenski.mousecloakhelper"));
-    
-    [self.toggleHelperItem setTag: dict ? 1 : 0];
-    [self.toggleHelperItem setTitle:self.toggleHelperItem.tag ?
-                    NSLocalizedString(@"Uninstall Helper Tool", "Uninstall Helper Tool Menu Item") :
-                    NSLocalizedString(@"Install Helper Tool", "Install Helper Tool Menu Item")];
-    
-    if (dict)
-        CFRelease(dict);
+    BOOL enabled = [self helperToolIsEnabled];
+    self.toggleHelperItem.tag = enabled ? 1 : 0;
+    self.toggleHelperItem.title = enabled
+        ? NSLocalizedString(@"Uninstall Helper Tool", "Uninstall Helper Tool Menu Item")
+        : NSLocalizedString(@"Install Helper Tool", "Install Helper Tool Menu Item");
 }
 
 - (IBAction)toggleInstall:(NSMenuItem *)sender {
+    BOOL shouldEnable = self.toggleHelperItem.tag == 0;
+    NSError *error = nil;
     BOOL success = NO;
-    
-    if (self.toggleHelperItem.tag != 0) { // Uninstall
-        success = SMLoginItemSetEnabled(CFSTR("com.alexzielenski.mousecloakhelper"), false);
+    BOOL needsApproval = NO;
+
+    if (@available(macOS 13.0, *)) {
+        SMAppService *service = [SMAppService loginItemServiceWithIdentifier:MCHelperIdentifier];
+        success = shouldEnable ? [service registerAndReturnError:&error] : [service unregisterAndReturnError:&error];
+        needsApproval = shouldEnable && service.status == SMAppServiceStatusRequiresApproval;
     } else {
-        success = SMLoginItemSetEnabled(CFSTR("com.alexzielenski.mousecloakhelper"), true);
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        success = SMLoginItemSetEnabled(CFSTR("com.alexzielenski.mousecloakhelper"), shouldEnable);
+#pragma clang diagnostic pop
     }
-    
-    // ServiceManagement.framework takes a while to actually register the job dictionary so if the return value is all good we
-    // can be on our merry way
-    if (success && self.toggleHelperItem.tag == 0) {
-        // Successfully Installed
-        [self.toggleHelperItem setTag: 1];
-        [self.toggleHelperItem setTitle:NSLocalizedString(@"Uninstall Helper Tool", "Uninstall Helper Tool Menu Item")];
-    
-        NSRunAlertPanel(NSLocalizedString(@"Sucess", "Helper Tool Install Result Title Success"),
-                        NSLocalizedString(@"The Mousecape helper was successfully installed", "Helper Tool Install Success Result useless description"),
-                        NSLocalizedString(@"Sweet", "Helper Tool Install Result Gratitude 1"),
-                        NSLocalizedString(@"Thanks", "Helper Tool Install Result Gratitude 2"), nil);
+
+    [self configureHelperToolMenuItem];
+
+    if (needsApproval) {
+        [self presentAlertWithTitle:NSLocalizedString(@"Approval Needed", @"Helper tool waiting for approval")
+                             message:NSLocalizedString(@"macOS needs permission before the helper can run. In System Settings, open General, then Login Items, and allow Mousecape.", @"Helper tool approval instructions")
+                               style:NSAlertStyleInformational];
+    } else if (success && shouldEnable) {
+        [self presentAlertWithTitle:NSLocalizedString(@"Helper Installed", @"Helper Tool Install Result Title Success")
+                             message:NSLocalizedString(@"Mousecape will put your cape back when you log in, and whenever macOS resets the pointer.", @"Helper Tool Install Success")
+                               style:NSAlertStyleInformational];
     } else if (success) {
-        // Successfully Uninstalled
-        [self.toggleHelperItem setTag: 0];
-        [self.toggleHelperItem setTitle:NSLocalizedString(@"Install Helper Tool", "Install Helper Tool Menu Item")];
-        
-        NSRunAlertPanel(NSLocalizedString(@"Sucess", "Helper Tool Uninstall Result Title Success"),
-                        NSLocalizedString(@"The Mousecape helper was successfully uninstalled", "Helper Tool Uninstall Success Result useless description"),
-                        NSLocalizedString(@"Sweet", "Helper Tool Uninstall Result Gratitude 1"),
-                        NSLocalizedString(@"Thanks", "Helper Tool Uninstall Result Gratitude 2"), nil);
+        [self presentAlertWithTitle:NSLocalizedString(@"Helper Removed", @"Helper Tool Uninstall Result Title Success")
+                             message:NSLocalizedString(@"Mousecape will no longer restore your cape at login.", @"Helper Tool Uninstall Success")
+                               style:NSAlertStyleInformational];
     } else {
-        NSRunAlertPanel(NSLocalizedString(@"Failure", "Helper Tool Result Title Failure"),
-                        NSLocalizedString(@"The action did not complete successfully", "Helper Tool Result Useless Failure Description"),
-                        NSLocalizedString(@"Fuck", "Helper Tool Result Failure Expletive"), nil, nil);
+        NSString *message = error.localizedDescription.length
+            ? error.localizedDescription
+            : NSLocalizedString(@"macOS did not change the login item. If System Settings is waiting for approval, allow Mousecape and try again.", @"Helper Tool Result Failure Description");
+        [self presentAlertWithTitle:NSLocalizedString(@"Couldn’t Update the Helper", @"Helper Tool Result Title Failure")
+                             message:message
+                               style:NSAlertStyleWarning];
     }
-    
+}
+
+- (BOOL)validateUserInterfaceItem:(id<NSValidatedUserInterfaceItem>)item {
+    if (item.action == @selector(restoreCape:)) {
+        return self.libraryWindowController.libraryViewController.libraryController.appliedCape != nil;
+    }
+    return YES;
 }
 
 - (MASPreferencesWindowController *)preferencesWindowController {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         NSViewController *general = [[MCGeneralPreferencesController alloc] init];
-        _preferencesWindowController = [[MASPreferencesWindowController alloc] initWithViewControllers:@[ general ] title:NSLocalizedString(@"Preferences", "Preferences Window Title")];
+        _preferencesWindowController = [[MASPreferencesWindowController alloc] initWithViewControllers:@[ general ] title:NSLocalizedString(@"Settings", "Preferences Window Title")];
     });
     
     return _preferencesWindowController;
@@ -117,13 +156,26 @@
     [self.libraryWindowController.libraryViewController.libraryController restoreCape];
 }
 
+- (void)configureImportPanel:(NSOpenPanel *)panel extension:(NSString *)extension title:(NSString *)title message:(NSString *)message {
+    UTType *type = [UTType typeWithFilenameExtension:extension];
+    if (type) {
+        panel.allowedContentTypes = @[ type ];
+    }
+    panel.canChooseFiles = YES;
+    panel.canChooseDirectories = NO;
+    panel.allowsMultipleSelection = NO;
+    panel.title = title;
+    panel.message = message;
+    panel.prompt = NSLocalizedString(@"Import", "Import panel button");
+}
+
 - (IBAction)convertCape:(id)sender {
     NSOpenPanel *panel = [NSOpenPanel openPanel];
-    panel.allowedFileTypes  = @[ @"MightyMouse" ];
-    panel.title             = NSLocalizedString(@"Import", "MightyMouse Import Panel Title");
-    panel.message           = NSLocalizedString(@"Choose a MightyMouse file to import", "MightyMouse Import Panel useless description");
-    panel.prompt            = NSLocalizedString(@"Import", "MightyMouse Import Panel Prompt");
-    if ([panel runModal] == NSFileHandlingPanelOKButton) {
+    [self configureImportPanel:panel
+                     extension:@"MightyMouse"
+                         title:NSLocalizedString(@"Import", "MightyMouse Import Panel Title")
+                       message:NSLocalizedString(@"Choose a MightyMouse file to import", "MightyMouse Import Panel useless description")];
+    if ([panel runModal] == NSModalResponseOK) {
         NSString *name = panel.URL.lastPathComponent.stringByDeletingPathExtension;
         NSDictionary *metadata = @{
                                    @"name": name,
@@ -144,17 +196,35 @@
 
 - (IBAction)openDocument:(id)sender {
     NSOpenPanel *panel = [NSOpenPanel openPanel];
-    panel.allowedFileTypes  = @[ @"cape" ];
-    panel.title             = NSLocalizedString(@"Import", "Mousecape Import Title");
-    panel.message           = NSLocalizedString(@"Choose a Mousecape to import", "Mousecape Import useless description");
-    panel.prompt            = NSLocalizedString(@"Import", "Mousecape Import Prompt");
-    if ([panel runModal] == NSFileHandlingPanelOKButton) {
+    [self configureImportPanel:panel
+                     extension:@"cape"
+                         title:NSLocalizedString(@"Import", "Mousecape Import Title")
+                       message:NSLocalizedString(@"Choose a Mousecape to import", "Mousecape Import useless description")];
+    if ([panel runModal] == NSModalResponseOK) {
         [self.libraryWindowController.libraryViewController.libraryController importCapeAtURL:panel.URL];
     }
 }
 
 - (IBAction)showPreferences:(id)sender {
     [self.preferencesWindowController showWindow:sender];
+}
+
+- (IBAction)checkForUpdates:(id)sender {
+    NSString *key = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"SUPublicEDKey"];
+    BOOL configured = key.length > 0 && [key rangeOfString:@"BEGIN"].location == NSNotFound;
+    if (!configured) {
+        [self presentAlertWithTitle:NSLocalizedString(@"Updates Aren’t Available", @"Missing update key title")
+                             message:NSLocalizedString(@"This copy of Mousecape does not have a Sparkle update key, so it can’t check for a newer version.", @"Missing update key message")
+                               style:NSAlertStyleInformational];
+        return;
+    }
+
+    // The update key is present, so Sparkle can start. It is created on demand so a bad key never interrupts launch.
+    static SPUStandardUpdaterController *updaterController = nil;
+    if (!updaterController) {
+        updaterController = [[SPUStandardUpdaterController alloc] initWithStartingUpdater:YES updaterDelegate:nil userDriverDelegate:nil];
+    }
+    [updaterController checkForUpdates:sender];
 }
 
 @end

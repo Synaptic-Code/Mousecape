@@ -14,25 +14,22 @@
 
 @implementation MCCapePreviewItem
 
-- (id)init {
-    if ((self = [super init])) {
-        self.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 40, 40)];
+- (void)loadView {
+    NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 40, 40)];
+    MMAnimatingImageView *imageView = [[MMAnimatingImageView alloc] initWithFrame:container.bounds];
+    imageView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    imageView.shouldAllowDragging = NO;
+    [container addSubview:imageView];
+    self.animatingImageView = imageView;
+    self.view = container;
 
-        MMAnimatingImageView *im = [[MMAnimatingImageView alloc] initWithFrame:self.view.frame];
-        self.animatingImageView  = im;
-        self.animatingImageView.shouldAllowDragging = NO;
-        [self.view addSubview:im];
-
-        [self.animatingImageView bind:@"image" toObject:self withKeyPath:@"representedObject.imageWithAllReps" options:nil];
-        [self.animatingImageView bind:@"frameCount" toObject:self withKeyPath:@"representedObject.frameCount" options:nil];
-        [self.animatingImageView bind:@"frameDuration" toObject:self withKeyPath:@"representedObject.frameDuration" options:nil];
-        [self.animatingImageView bind:@"shouldFlipHorizontally"
-                             toObject:[NSUserDefaults standardUserDefaults]
-                          withKeyPath:MCPreferencesHandednessKey
-                              options:nil];
-    }
-
-    return self;
+    [imageView bind:@"image" toObject:self withKeyPath:@"representedObject.imageWithAllReps" options:nil];
+    [imageView bind:@"frameCount" toObject:self withKeyPath:@"representedObject.frameCount" options:nil];
+    [imageView bind:@"frameDuration" toObject:self withKeyPath:@"representedObject.frameDuration" options:nil];
+    [imageView bind:@"shouldFlipHorizontally"
+          toObject:[NSUserDefaults standardUserDefaults]
+       withKeyPath:MCPreferencesHandednessKey
+           options:nil];
 }
 
 - (void)dealloc {

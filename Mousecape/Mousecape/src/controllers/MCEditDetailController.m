@@ -27,6 +27,12 @@
     self.rep200View.scale  = 2.0;
     self.rep500View.scale  = 5.0;
     self.rep1000View.scale = 10.0;
+
+    NSString *dropTip = NSLocalizedString(@"Drop a PNG here. Hold Option to add frames instead of replacing this scale. Drag the image out to remove it.", @"Cursor image drop tip");
+    for (MMAnimatingImageView *well in @[ self.rep100View, self.rep200View, self.rep500View, self.rep1000View ]) {
+        well.toolTip = dropTip;
+        [well showAsDropWell];
+    }
     
     [self.rep100View bind:@"image" toObject:self withKeyPath:@"cursor.cursorImage100" options:nil];
     [self.rep100View bind:@"frameCount" toObject:self withKeyPath:@"cursor.frameCount" options:nil];
@@ -66,7 +72,7 @@
 - (void)imageView:(MMAnimatingImageView *)imageView didAcceptDroppedImages:(NSArray *)images {
     MCCursorScale scale = cursorScaleForScale(imageView.scale);
     
-    if (NSEvent.modifierFlags == NSAlternateKeyMask) {
+    if ((NSEvent.modifierFlags & NSEventModifierFlagOption) != 0) {
         [self.cursor addFrame:[MCCursor composeRepresentationWithFrames:images] forScale:scale];
     } else {
         [self.cursor setRepresentation:[MCCursor composeRepresentationWithFrames:images] forScale:scale];
